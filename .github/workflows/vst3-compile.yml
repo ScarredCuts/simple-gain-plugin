@@ -1,0 +1,52 @@
+name: vst3-compile
+
+on: [workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ${{matrix.os}}
+    strategy:
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+
+    steps:
+      # Use clang on Linux so we don't introduce a 3rd compiler (Windows and macOS)
+      - name: Set up Clang
+        if: runner.os == 'Linux'
+        uses: egor-tensin/setup-clang@v1
+
+      - name: Install JUCE's Linux Deps
+        if: runner.os == 'Linux'
+        # Official list of Linux deps: https://github.com/juce-framework/JUCE/blob/master/docs/Linux%20Dependencies.md
+        run: |
+          sudo apt-get update && sudo apt install libasound2-dev libjack-jackd2-dev \
+            ladspa-sdk \
+            libcurl4-openssl-dev \
+            libfreetype6-dev \
+            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev \
+            libwebkit2gtk-4.0-dev \
+            libglu1-mesa-dev mesa-common-dev
+
+      - name: "Preparation"
+        uses: actions/checkout@v2
+
+      - name: "(JUCE) Clone Repository"
+        uses: actions/checkout@v2
+        with:
+          repository: juce-framework/JUCE
+          path: ${{runner.workspace}}/JUCE
+
+      - name: "Create Build Environment"
+        working-directory: ${{runner.workspace}}
+        run: cmake -S . -B build
+
+      - name: "Build"
+        working-directory: ${{runner.workspace}}
+        run: cmake --build build --config Release
+
+      - name: Archive build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: "VST3Plugin_${{ runner.os }}"
+          path: ${{runner.workspace}}/build/VST3Plugin_artefacts
+
